@@ -582,9 +582,9 @@ async function start3d(){
  const {RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js');
  try{await Promise.race([Promise.all([document.fonts.load('600 40px "IBM Plex Mono"'),document.fonts.load('700 40px "IBM Plex Mono"')]),new Promise(r=>setTimeout(r,2500))])}catch(e){}
 
- const renderer=new THREE.WebGPURenderer({canvas,antialias:true});
+ const MOB=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));const forceGL=/[?&]gl/.test(location.search)||(MOB&&!/[?&]gpu/.test(location.search));const renderer=new THREE.WebGPURenderer({canvas,antialias:true,forceWebGL:forceGL});
  await renderer.init();
- renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOB?1.75:2));
  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 
@@ -988,7 +988,7 @@ async function start3d(){
   post.render();
  });
 }
-start3d().catch(e=>{console.warn(e);$('load').hidden=true;$('nogpu').hidden=false});
+start3d().catch(e=>{console.warn(e);$('load').hidden=true;const n=$('nogpu');n.hidden=false;const s=document.createElement('small');s.style.cssText='display:block;margin-top:10px;opacity:.6';s.textContent='Fehler: '+String(e&&e.message||e).slice(0,160);n.appendChild(s)});
 }
 </script>
 </body>
