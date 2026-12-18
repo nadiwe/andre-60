@@ -575,22 +575,30 @@ hot?.ready?hot.ready(()=>boot()):boot();
 /* ---------- 3D ---------- */
 const canvas=$('gl');
 async function start3d(){
- const THREE=await import('three/webgpu');
- const {pass,mrt,output,emissive}=await import('three/tsl');
- const {bloom}=await import('three/addons/tsl/display/BloomNode.js');
- const {RoundedBoxGeometry}=await import('three/addons/geometries/RoundedBoxGeometry.js');
- const {RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js');
+ const MOB0=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+ const CLASSIC=/[?&]classic/.test(location.search)||(MOB0&&!/[?&]gpu/.test(location.search));
+ let THREE,pass,mrt,output,emissive,bloom,RoundedBoxGeometry,RoomEnvironment;
+ if(CLASSIC){
+  THREE=await import('https://cdn.jsdelivr.net/npm/three@0.171.0/build/three.module.js');
+  RoundedBoxGeometry=class extends THREE.ExtrudeGeometry{constructor(w,h,d,seg,r){r=Math.max(.001,Math.min(r,w/2-.002,h/2-.002,d/2-.002));const a=w/2-r,b=d/2-r,s=new THREE.Shape();s.moveTo(-a,-b);s.lineTo(a,-b);s.lineTo(a,b);s.lineTo(-a,b);s.lineTo(-a,-b);super(s,{depth:Math.max(.001,h-2*r),bevelEnabled:true,bevelSize:r,bevelThickness:r,bevelSegments:3,curveSegments:4});this.rotateX(-Math.PI/2);this.translate(0,-(h-2*r)/2,0)}};
+ }else{
+  THREE=await import('three/webgpu');
+  ({pass,mrt,output,emissive}=await import('three/tsl'));
+  ({bloom}=await import('three/addons/tsl/display/BloomNode.js'));
+  ({RoundedBoxGeometry}=await import('three/addons/geometries/RoundedBoxGeometry.js'));
+  ({RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js'));
+ }
  try{await Promise.race([Promise.all([document.fonts.load('600 40px "IBM Plex Mono"'),document.fonts.load('700 40px "IBM Plex Mono"')]),new Promise(r=>setTimeout(r,2500))])}catch(e){}
 
- const MOB=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));const forceGL=/[?&]gl/.test(location.search)||(MOB&&!/[?&]gpu/.test(location.search));const renderer=new THREE.WebGPURenderer({canvas,antialias:true,forceWebGL:forceGL});
- await renderer.init();
+ const MOB=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));const forceGL=/[?&]gl/.test(location.search)||(MOB&&!/[?&]gpu/.test(location.search));const renderer=CLASSIC?new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'}):new THREE.WebGPURenderer({canvas,antialias:true,forceWebGL:forceGL});
+ if(renderer.init)await renderer.init();
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,MOB?1.75:2));
  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x050505);
  const camera=new THREE.PerspectiveCamera(28,1,.5,200);
- const LITE=/[?&]lite/.test(location.search);
+ const LITE=CLASSIC||/[?&]lite/.test(location.search);
  let envOk=false;if(!LITE){try{const pmrem=new THREE.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.55;envOk=true}catch(e){console.warn('env',e)}}
  if(!envOk){scene.add(new THREE.HemisphereLight(0xffffff,0x444450,1.6))}
  const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-8,18,10);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
