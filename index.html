@@ -590,8 +590,9 @@ async function start3d(){
 
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x050505);
  const camera=new THREE.PerspectiveCamera(28,1,.5,200);
- const pmrem=new THREE.PMREMGenerator(renderer);
- scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.55;
+ const LITE=/[?&]lite/.test(location.search);
+ let envOk=false;if(!LITE){try{const pmrem=new THREE.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.55;envOk=true}catch(e){console.warn('env',e)}}
+ if(!envOk){scene.add(new THREE.HemisphereLight(0xffffff,0x444450,1.6))}
  const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-8,18,10);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
  Object.assign(key.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:60});key.shadow.bias=-.0005;key.shadow.normalBias=.02;
  scene.add(key);
@@ -854,9 +855,7 @@ async function start3d(){
   if(sel)select(sel);else select(0)}
  const fitD=asp=>{const vf=camera.fov*Math.PI/180,hf=2*Math.atan(Math.tan(vf/2)*asp);return layout==='row'?Math.max(15.9/Math.tan(hf/2),6.6/Math.tan(vf/2)):Math.max(6.4/Math.tan(hf/2),10.2/Math.tan(vf/2))};
 
- const post=new THREE.PostProcessing(renderer);
- const sp=pass(scene,camera);sp.setMRT(mrt({output,emissive}));
- post.outputNode=sp.getTextureNode('output').add(bloom(sp.getTextureNode('emissive'),.9,.4,0));
+ let post=null;if(!LITE){try{post=new THREE.PostProcessing(renderer);const sp=pass(scene,camera);sp.setMRT(mrt({output,emissive}));post.outputNode=sp.getTextureNode('output').add(bloom(sp.getTextureNode('emissive'),.9,.4,0))}catch(e){console.warn('post',e);post=null}}
 
  /* Picking und Eingabe */
  const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
@@ -985,10 +984,10 @@ async function start3d(){
   mFlowC.emissiveIntensity=party?3*(.6+.4*Math.sin(time*8)):on/66*1.5;
 
   for(let i=0;i<5;i++){const gp=groups[i+1];tmp.set(gp.position.x-2,gp.position.y+.35,gp.position.z-2.25).project(camera);tagEls[i].style.transform=`translate(${((tmp.x*.5+.5)*W).toFixed(1)}px,${((-tmp.y*.5+.5)*H).toFixed(1)}px) translate(0,-100%)`;tagEls[i].style.visibility=sel&&sel!==i+1?'hidden':'visible'}
-  post.render();
+  if(post){try{post.render()}catch(e){console.warn('bloom off',e);post=null;renderer.render(scene,camera)}}else renderer.render(scene,camera);
  });
 }
-start3d().catch(e=>{console.warn(e);$('load').hidden=true;const n=$('nogpu');n.hidden=false;const s=document.createElement('small');s.style.cssText='display:block;margin-top:10px;opacity:.6';s.textContent='Fehler: '+String(e&&e.message||e).slice(0,160);n.appendChild(s)});
+start3d().catch(e=>{console.warn(e);if(!/[?&]lite/.test(location.search)){const u=new URL(location.href);u.searchParams.set('lite','1');location.replace(u.href);return}$('load').hidden=true;const n=$('nogpu');n.hidden=false;const s=document.createElement('small');s.style.cssText='display:block;margin-top:10px;opacity:.6';s.textContent='Fehler: '+String(e&&e.message||e).slice(0,160)+' · '+String(e&&e.stack||'').split('\n').slice(0,4).map(l=>l.replace(/https?:\/\/[^ ]*\//g,'')).join(' | ').slice(0,400);n.appendChild(s)});
 }
 </script>
 </body>
